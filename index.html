@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Blind 75 Dungeon</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#171733;--st:#272a5a;--ed:#3b3f86;--tx:#efe9d8;--mut:#a9a6c4;--hi:#f2c14e;--ok:#5fb36a;--bad:#e4572e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#efe9d8;--st:#dcd3b8;--ed:#8a7f5c;--tx:#1d1b3a;--mut:#5b5740;--hi:#b87a00;--ok:#2f7d3b;--bad:#b5341a}}
+:root[data-theme=dark]{--bg:#171733}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;min-height:100vh}
+.w{max-width:760px;margin:0 auto;padding:16px}
+h1,h2,.px{font-family:"Press Start 2P",ui-monospace,monospace;font-weight:400;line-height:1.6}
+h1{font-size:18px;margin:8px 0}h2{font-size:13px;margin:0 0 10px}
+.bar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:12px}
+.box{background:var(--st);border:4px solid var(--ed);box-shadow:4px 4px 0 rgba(0,0,0,.35);padding:14px;margin:12px 0}
+button{font:inherit;color:var(--tx);background:var(--ed);border:3px solid var(--tx);padding:8px 12px;cursor:pointer;box-shadow:3px 3px 0 rgba(0,0,0,.4);border-radius:0}
+button:hover:not(:disabled){background:var(--hi);color:#171733}
+button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(0,0,0,.4)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.room{text-align:left;padding:12px;background:var(--st);border-color:var(--hi)}
+.room small{display:block;color:var(--mut);margin-top:6px}
+.lock{opacity:.5;border:3px dashed var(--ed);padding:10px;font-size:13px}
+.cells{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.cell{min-width:48px;padding:10px 6px;text-align:center;border:3px solid var(--ed);background:var(--bg);font-family:"Press Start 2P",monospace;font-size:13px;transition:transform .2s,background .2s}
+.cell.h{background:var(--hi);color:#171733;border-color:var(--tx);transform:translateY(-6px)}
+.cell.f{background:var(--ok);color:#171733;border-color:var(--tx);transform:translateY(-6px)}
+.cell.x{background:var(--bad);color:#171733;border-color:var(--tx)}
+.state{background:var(--bg);border:3px solid var(--ed);padding:10px;min-height:44px}
+.say{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.hero{width:28px;height:28px;flex:none;background:var(--hi);box-shadow:inset -6px -6px 0 rgba(0,0,0,.25);margin-top:4px}
+.hp{height:16px;border:3px solid var(--tx);background:var(--bg);margin:6px 0 12px}
+.hp i{display:block;height:100%;background:var(--bad);transition:width .4s}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}
+.tabs span{padding:4px 8px;border:2px solid var(--ed)}.tabs .on{background:var(--hi);color:#171733;border-color:var(--hi)}.tabs .dn{color:var(--ok);border-color:var(--ok)}
+.opts{display:grid;gap:8px;margin-top:10px}.opts button{text-align:left}
+pre{background:var(--bg);border:3px solid var(--ed);padding:12px;overflow-x:auto;margin:10px 0;font-size:13px;line-height:1.5}
+.bl{background:var(--hi);color:#171733;padding:0 6px}
+.msg{min-height:24px;color:var(--hi)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ord{counter-reset:o}.ord li{margin:4px 0;color:var(--ok)}
+.arena{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 0}
+.fx-hit svg{animation:sh .4s}.fx-rage svg{filter:hue-rotate(300deg) saturate(2)}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.fx-hit svg{animation:none}}
+textarea{width:100%;min-height:220px;background:var(--bg);color:var(--tx);border:3px solid var(--ed);padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;border-radius:0;resize:vertical}
+.res{padding:0}.res li{margin:3px 0;list-style:none}.res .p{color:var(--ok)}.res .f{color:var(--bad)}
+pre .ln{background:var(--hi);color:#171733}
+</style></head>
+<body><div class="w" id="app"></div>
+<script>
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const LV=[
+{n:"Hash Map Cave",p:"Arrays & Hashing",t:"Two Sum",arr:[2,11,7,15],
+ intro:"Goal: find two numbers that add up to 9. Instead of checking every pair, remember what you’ve seen.",
+ f:[{h:[0],s:"seen = { }",n:"i=0, value 2. We need 9 − 2 = 7. Not seen yet, so store 2 → index 0."},
+    {h:[1],s:"seen = { 2:0 }",n:"i=1, value 11. We need −2. Not seen. Store 11 → index 1."},
+    {h:[2],s:"seen = { 2:0, 11:1 }",n:"i=2, value 7. We need 2. It’s in seen, at index 0!",k:"f"},
+    {h:[0,2],s:"answer = [0, 2]",n:"One pass, one lookup per number: O(n) time, O(n) space.",k:"f"}],
+ q:{q:"nums = [3,4,5], target = 9. At which index i does the loop find the answer?",o:["i = 0","i = 1","i = 2","never"],a:2},
+ ord:["For each number, compute need = target − num","Check whether need is already in the map","If yes, return the stored index and the current index","Otherwise, store num → index in the map"],
+ code:{py:["def two_sum(nums, target):","    seen = {}","    for i, n in enumerate(nums):","        if target - n in seen:","            return [seen[target - n], i]","        __"],
+ java:["public int[] twoSum(int[] nums, int target) {","    Map<Integer,Integer> seen = new HashMap<>();","    for (int i = 0; i < nums.length; i++) {","        int need = target - nums[i];","        if (seen.containsKey(need)) return new int[]{seen.get(need), i};","        __","    }","    return null;","}"],
+ o:{py:["seen[n] = i","seen[i] = n","seen.add(n)","seen = {n: i}"],java:["seen.put(nums[i], i);","seen.put(i, nums[i]);","seen.add(nums[i]);","seen.get(nums[i]) = i;"]}}},
+{n:"Set Sewers",p:"Arrays & Hashing",t:"Contains Duplicate",arr:[1,4,3,4],
+ intro:"Goal: is any value in the array repeated? A set answers “seen it?” in O(1).",
+ f:[{h:[0],s:"seen = { }",n:"i=0, value 1. Not in the set. Add it."},
+    {h:[1],s:"seen = { 1 }",n:"i=1, value 4. Not in the set. Add it."},
+    {h:[2],s:"seen = { 1, 4 }",n:"i=2, value 3. Not in the set. Add it."},
+    {h:[3],s:"seen = { 1, 4, 3 }",n:"i=3, value 4. Already in the set. Duplicate found, return true.",k:"f"}],
+ q:{q:"nums = [7,8,9,7]. How many numbers get added to the set before true is returned?",o:["1","2","3","4"],a:2},
+ ord:["Create an empty set","Loop through each number","If the number is already in the set, return true","Otherwise, add it to the set","After the loop, return false"],
+ code:{py:["def contains_duplicate(nums):","    seen = set()","    for n in nums:","        __","        seen.add(n)","    return False"],
+ java:["Set<Integer> seen = new HashSet<>();","for (int n : nums) {","    __","    seen.add(n);","}","return false;"],
+ o:{py:["if n in seen: return True","if n not in seen: return True","if seen.contains(n): return True","if seen[n]: return True"],java:["if (seen.contains(n)) return true;","if (!seen.contains(n)) return true;","if (seen.get(n)) return true;","if (seen.add(n)) return true;"]}}},
+{n:"Stack Crypt",p:"Stack",t:"Valid Parentheses",arr:["(","[",")","]"],
+ intro:"Goal: are the brackets balanced and correctly nested? The most recent opener must close first, which is a stack.",
+ f:[{h:[0],s:"stack = [ ( ]",n:"“(” is an opener. Push it."},
+    {h:[1],s:"stack = [ (, [ ]",n:"“[” is an opener. Push it."},
+    {h:[2],s:"top = “[”  but we read “)”",n:"“)” needs “(” on top, but the top is “[”. Mismatch!",k:"x"},
+    {h:[2],s:"return false",n:"Invalid: the order of closing is wrong. Opener/closer pairs can’t cross.",k:"x"}],
+ q:{q:"s = \"{[]}\". What is the stack just before the final “}” is read?",o:["{","{[","[","empty"],a:0},
+ ord:["Push every opening bracket onto the stack","On a closing bracket, make sure the stack isn’t empty","Pop the top and check that it matches the closer","Return true only if the stack is empty at the end"],
+ code:{py:["def is_valid(s):","    pairs = {')':'(', ']':'[', '}':'{'}","    stack = []","    for c in s:","        if c in pairs:","            if not stack or stack.pop() != pairs[c]:","                return False","        else:","            __","    return not stack"],
+ java:["Deque<Character> st = new ArrayDeque<>();","for (char c : s.toCharArray()) {","    if (\"([{\".indexOf(c) >= 0) {","        __","    } else {","        if (st.isEmpty()) return false;","        char o = st.pop();","        if (\"([{\".indexOf(o) != \")]}\".indexOf(c)) return false;","    }","}","return st.isEmpty();"],
+ o:{py:["stack.append(c)","stack.pop(c)","stack.push(pairs[c])","stack = [c]"],java:["st.push(c);","st.pop(c);","st.add(')');","st.clear();"]}}}
+];
+const PAL={o:"#0d0d1f",a:"#7c6f9e",b:"#f2c14e",w:"#efe9d8",r:"#e4572e"};
+const HERO=["..oooo..",".oaaaao.",".oaoaao.","..oaao..",".obbbbo.","obbbbbbo",".obooobo",".oo..oo."],HC={a:"#f0c8a0",b:"#3b8bd4"};
+const BOSS=[{m:["..oooooooo..",".oaaaaaaaao.","oawwaaaawwao","oawraaaawrao","oaaaaaaaaaao","oabbbbbbbbao",".oaaaaaaaao.","oooaaaaaaooo",".oaaaaaaaao.",".oaaoooaaao.",".oooo..oooo.","............"],c:{}},
+{m:["...oooooo...","..owwwwwwo..","..owwwwwwo..","..owrwwrwo..","..owwwwwwo..","...owowowo..","....oooo....","..oowwwwoo..",".ow.owwo.wo.","..oowwwwoo..","...ow..wo...","..oo....oo.."],c:{}},
+{m:["............","....oooo....","...oaaaao...","..oaaaaaao..",".oawwaawwao.",".oawraawrao.",".oaaaaaaaao.","oaaabbbbaaao","oaaaaaaaaaao","oooooooooooo","............","............"],c:{a:"#5fb36a",b:"#2f7d3b"}}];
+const spr=(m,c,sc)=>{let r="";m.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${(c&&c[ch])||PAL[ch]}"/>`}));return `<svg viewBox="0 0 ${m[0].length} ${m.length}" width="${m[0].length*sc}" shape-rendering="crispEdges" role="img" aria-label="pixel sprite">${r}</svg>`};
+const arena=l=>{const b=BOSS[S.lv],f=S.hr===1&&S.fx!=="hit"?"rage":S.fx;return `<div class="arena"><div>${spr(HERO,HC,6)}</div><div class="fx-${f}">${spr(b.m,b.c,10)}</div></div>`};
+const LN=[[[3,5],[3,5],[3,4],[4]],[[3,4],[3,4],[3,4],[3]],[[8],[8],[5,6],[6]]];
+const codeView=l=>{const ls=LN[S.lv][S.fi]||[];return `<pre>${l.code.py.map((x,j)=>{const t=x.trim()==="__"?x.replace("__",l.code.o.py[0]):x;return ls.includes(j)?`<span class="ln">${esc(t)}</span>`:esc(t)}).join("\n")}</pre>`};
+const ST=[{py:"def two_sum(nums, target):\n    # return the indices of the two numbers that add up to target\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public int[] twoSum(int[] nums, int target) {\n        return null;\n    }\n}\n"},
+{py:"def contains_duplicate(nums):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public boolean containsDuplicate(int[] nums) {\n        return false;\n    }\n}\n"},
+{py:"def is_valid(s):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public boolean isValid(String s) {\n        return false;\n    }\n}\n"}];
+const srcOf=()=>{const k=S.lv+S.lang;return S.src[k]!==undefined?S.src[k]:ST[S.lv][S.lang]};
+const bossUI=l=>{const k=S.lv+S.lang,r=S.res;
+ const out=!r?"":r.off?`<p class="msg">Can’t reach the runner. Start it with <b>node server.js</b>, then open <b>http://localhost:3000</b>.</p><button onclick="win('Skipped, runner offline.')">Skip boss</button>`:r.err?`<pre>${esc(r.err)}</pre>`:`<ul class="res">${r.results.map(t=>`<li class="${t.pass?"p":"f"}">${t.pass?"✔":"✘"} ${esc(t.name)}${t.pass?"":": "+esc(t.msg||"")}</li>`).join("")}</ul>`;
+ return `<div class="box"><div class="row"><button onclick="setLang('py')" ${S.lang==="py"?"disabled":""}>Python</button><button onclick="setLang('java')" ${S.lang==="java"?"disabled":""}>Java</button></div><p>Write the full solution. Any correct approach passes, but the boss punishes slow brute force.</p><textarea spellcheck="false" oninput="S.src['${k}']=this.value" onkeydown="if(event.key==='Tab'){event.preventDefault();this.setRangeText('    ',this.selectionStart,this.selectionEnd,'end');S.src['${k}']=this.value}">${esc(srcOf())}</textarea><div class="row" style="margin-top:10px"><button onclick="runBoss()">Cast solution ⚔</button></div>${out}</div>`};
+async function runBoss(){const code=srcOf();S.msg="Casting…";draw();
+ try{const d=await(await fetch("/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang:S.lang,level:S.lv,code})})).json();S.res=d;
+  if(d.pass)win("Boss slain! All tests passed.");else if(d.results)hurt("The boss survived. Check the failing tests.");else{S.msg="";draw()}}
+ catch(e){S.res={off:1};S.msg="";draw()}}
+const LOCKED=["Two Pointers","Sliding Window","Binary Search","Linked List","Trees","Heap","Backtracking","Graphs","1-D DP","Intervals"];
+const STG=["Scout","Predict","Arrange","Code","Boss fight"];
+let S={lv:null,st:0,fi:0,hr:3,sel:[],lang:"py",msg:"",tm:null,src:{},res:null,fx:""},P={xp:0,done:{}};
+try{P=JSON.parse(localStorage.getItem("b75"))||P}catch(e){}
+const save=()=>{try{localStorage.setItem("b75",JSON.stringify(P))}catch(e){}};
+const stop=()=>{clearInterval(S.tm);S.tm=null};
+function enter(i){stop();S={...S,lv:i,st:0,fi:0,hr:3,sel:[],msg:"",res:null,fx:""};draw()}
+function home(){stop();S.lv=null;draw()}
+function hurt(m){S.fx="rage";S.hr--;S.msg=m;if(S.hr<=0){S.hr=3;S.msg="You fainted! Hearts restored, try this stage again."}draw()}
+function win(m){S.st++;S.sel=[];S.msg=m;S.res=null;S.fx="hit";if(S.st>=5){P.done[S.lv]=1;P.xp+=100;save()}draw()}
+function go(d){S.fi=Math.max(0,Math.min(LV[S.lv].f.length-1,S.fi+d));draw()}
+function play(){if(S.tm)return stop(),draw();S.fi=0;draw();S.tm=setInterval(()=>{const L=LV[S.lv].f.length;if(S.fi>=L-1){stop();draw();return}S.fi++;draw()},1600)}
+function pick(i){const l=LV[S.lv];if(S.st===1)i===l.q.a?win("Direct hit!"):hurt("Not quite. Trace the loop by hand and try again.");
+ else if(S.st===3)i===0?win("The boss staggers! Now finish it."):hurt("That line would break the algorithm. Think about what the map/set/stack needs here.")}
+function arr(i){const l=LV[S.lv];if(i===S.sel.length){S.sel.push(i);if(S.sel.length===l.ord.length)win("Combo complete!");else{S.msg="Correct, keep going.";draw()}}else hurt("Wrong order. What has to happen first?")}
+function setLang(x){S.lang=x;draw()}
+function draw(){
+ const A=document.getElementById("app");
+ if(S.lv===null){
+  A.innerHTML=`<h1>Blind 75 Dungeon</h1><div class="bar"><span>XP ${P.xp}</span><span>${Object.keys(P.done).length}/${LV.length} rooms cleared</span></div>
+  <p>Each room is a pattern boss. Scout it with an animated walkthrough, then predict, arrange and code your way through. Wrong answers cost a heart.</p>
+  <div class="rooms">${LV.map((l,i)=>`<button class="room" onclick="enter(${i})"><b class="px" style="font-size:11px">${l.n}</b><small>${l.p}: ${l.t}</small><small>${P.done[i]?"✔ cleared":"boss awaits"}</small></button>`).join("")}</div>
+  <h2 style="margin-top:22px">Locked rooms</h2><div class="rooms">${LOCKED.map(x=>`<div class="lock">🔒 ${x}</div>`).join("")}</div>
+  <p class="msg" style="margin-top:14px">More rooms unlock as they’re added. Ask Claude for the next pattern.</p>`;return}
+ const l=LV[S.lv],done=S.st>=5,hp=Math.max(0,100-S.st*20);
+ let h=`<div class="bar"><button onclick="home()">← Map</button><span>${"♥".repeat(S.hr)}${"♡".repeat(3-S.hr)}</span><span>XP ${P.xp}</span></div>
+ <h2>${l.n}: ${l.t}</h2><div class="px" style="font-size:10px">Boss HP</div><div class="hp"><i style="width:${hp}%"></i></div>
+ <div class="tabs">${STG.map((s,i)=>`<span class="${i===S.st?"on":i<S.st?"dn":""}">${s}</span>`).join("")}</div>`;
+ h+=arena(l);if(done)h+=`<div class="box"><h2>Room cleared!</h2><p>+100 XP. Pattern unlocked: <b>${l.p}</b>.</p><div class="row"><button onclick="enter(${S.lv})">Replay</button><button onclick="home()">Back to map</button></div></div>`;
+ else if(S.st===0){const f=l.f[S.fi];
+  h+=`<div class="box"><p>${l.intro}</p><div class="cells">${l.arr.map((v,i)=>`<div class="cell ${f.h.includes(i)?(f.k||"h"):""}">${esc(""+v)}</div>`).join("")}</div>
+  <div class="state">${esc(f.s)}</div>${codeView(l)}<div class="say"><div style="flex:none">${spr(HERO,HC,3)}</div><div>${esc(f.n)}</div></div>
+  <div class="row" style="margin-top:12px"><button onclick="go(-1)" ${S.fi?"":"disabled"}>◀ Back</button><button onclick="go(1)" ${S.fi<l.f.length-1?"":"disabled"}>Next ▶</button><button onclick="play()">${S.tm?"Stop":"Auto-play"}</button><button onclick="S.st=1;S.msg='';stop();draw()" ${S.fi===l.f.length-1?"":"disabled"}>Fight the boss ⚔</button></div></div>`}
+ else if(S.st===1)h+=`<div class="box"><p>${esc(l.q.q)}</p><div class="opts">${l.q.o.map((o,i)=>`<button onclick="pick(${i})">${esc(o)}</button>`).join("")}</div></div>`;
+ else if(S.st===2){const n=l.ord.length,ix=[...Array(n).keys()].sort((a,b)=>((a*3+1)%n)-((b*3+1)%n));
+  h+=`<div class="box"><p>Click the steps in the order the algorithm runs them.</p><ol class="ord">${S.sel.map(i=>`<li>${esc(l.ord[i])}</li>`).join("")}</ol>
+  <div class="opts">${ix.filter(i=>!S.sel.includes(i)).map(i=>`<button onclick="arr(${i})">${esc(l.ord[i])}</button>`).join("")}</div></div>`}
+ else if(S.st===3){const c=l.code[S.lang],o=l.code.o[S.lang],idx=[0,1,2,3].sort((a,b)=>((a*3+1)%4)-((b*3+1)%4));
+  h+=`<div class="box"><div class="row"><button onclick="setLang('py')" ${S.lang==="py"?"disabled":""}>Python</button><button onclick="setLang('java')" ${S.lang==="java"?"disabled":""}>Java</button></div>
+  <p>Final blow: fill in the missing line.</p><pre>${c.map(x=>x.trim()==="__"?x.replace("__",'<span class="bl">  ???  </span>'):esc(x)).join("\n")}</pre>
+  <div class="opts">${idx.map(i=>`<button onclick="pick(${i})">${esc(o[i])}</button>`).join("")}</div></div>`}
+ if(S.st===4&&!done)h+=bossUI(l);h+=`<p class="msg">${esc(S.msg)}</p>`;
+ A.innerHTML=h}
+draw();
+</script></body></html>
