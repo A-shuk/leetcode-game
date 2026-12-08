@@ -50,6 +50,12 @@ pre{background:var(--bg);border:3px solid var(--ed);padding:12px;overflow-x:auto
 textarea{width:100%;min-height:220px;background:var(--bg);color:var(--tx);border:3px solid var(--ed);padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;border-radius:0;resize:vertical}
 .res{padding:0}.res li{margin:3px 0;list-style:none}.res .p{color:var(--ok)}.res .f{color:var(--bad)}
 pre .ln{background:var(--hi);color:#171733}
+.cl{display:block;cursor:help;padding:0 4px}.cl:hover,.cl:focus{outline:2px solid var(--hi)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:130px;margin:10px 0}
+.bar1{width:44px;background:var(--ed);border:3px solid var(--tx);text-align:center;font:11px "Press Start 2P",monospace;padding-top:4px}
+.bar1.bb{background:var(--hi);color:#171733}.bar1.bs{background:var(--ok);color:#171733}
+.cell.x2{opacity:.25}.cell small{display:block;font-size:8px;min-height:12px}
+label{display:inline-block;margin:6px 12px 6px 0}
 </style></head>
 <body><div class="w" id="app"></div>
 <script>
@@ -97,7 +103,6 @@ const BOSS=[{m:["..oooooooo..",".oaaaaaaaao.","oawwaaaawwao","oawraaaawrao","oaa
 const spr=(m,c,sc)=>{let r="";m.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!==".")r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${(c&&c[ch])||PAL[ch]}"/>`}));return `<svg viewBox="0 0 ${m[0].length} ${m.length}" width="${m[0].length*sc}" shape-rendering="crispEdges" role="img" aria-label="pixel sprite">${r}</svg>`};
 const arena=l=>{const b=BOSS[S.lv],f=S.hr===1&&S.fx!=="hit"?"rage":S.fx;return `<div class="arena"><div>${spr(HERO,HC,6)}</div><div class="fx-${f}">${spr(b.m,b.c,10)}</div></div>`};
 const LN=[[[3,5],[3,5],[3,4],[4]],[[3,4],[3,4],[3,4],[3]],[[8],[8],[5,6],[6]]];
-const codeView=l=>{const ls=LN[S.lv][S.fi]||[];return `<pre>${l.code.py.map((x,j)=>{const t=x.trim()==="__"?x.replace("__",l.code.o.py[0]):x;return ls.includes(j)?`<span class="ln">${esc(t)}</span>`:esc(t)}).join("\n")}</pre>`};
 const ST=[{py:"def two_sum(nums, target):\n    # return the indices of the two numbers that add up to target\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public int[] twoSum(int[] nums, int target) {\n        return null;\n    }\n}\n"},
 {py:"def contains_duplicate(nums):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public boolean containsDuplicate(int[] nums) {\n        return false;\n    }\n}\n"},
 {py:"def is_valid(s):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public boolean isValid(String s) {\n        return false;\n    }\n}\n"}];
@@ -109,13 +114,72 @@ async function runBoss(){const code=srcOf();S.msg="Casting…";draw();
  try{const d=await(await fetch("/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang:S.lang,level:S.lv,code})})).json();S.res=d;
   if(d.pass)win("Boss slain! All tests passed.");else if(d.results)hurt("The boss survived. Check the failing tests.");else{S.msg="";draw()}}
  catch(e){S.res={off:1};S.msg="";draw()}}
-const LOCKED=["Two Pointers","Sliding Window","Binary Search","Linked List","Trees","Heap","Backtracking","Graphs","1-D DP","Intervals"];
+const EX=[
+["Takes the list and the target sum.","seen maps each value we’ve passed to its index. Lookups are O(1).","One pass: visit each number once, keeping its index i.","The partner we need is target − n. If it’s already in seen, we’re done.","Return the stored index and the current one.","Not found yet: remember n at index i for later numbers."],
+["Takes the list of numbers.","An empty set remembers every value seen so far.","Visit each number once.","If we’ve seen this value before, there’s a duplicate. Return True immediately.","Otherwise remember it for later numbers.","Finished without a repeat, so all values are unique."],
+["Takes the bracket string.","Maps each closer to the opener it must match.","The stack holds openers still waiting for their closer. Last in, first out.","Scan left to right, one character at a time.","A closer: it must close the most recent opener.","Pop the top. If the stack was empty or the opener doesn’t match, it’s invalid.","Wrong or missing opener, so return False right away.","Otherwise it’s an opener…","…so push it and wait for its closer.","Valid only if no openers are left unclosed."],
+["Takes the daily prices.","low = cheapest price so far (starts at infinity). best = best profit so far.","One pass: look at each day’s price once.","If today is cheaper than anything before, it becomes the new buy day.","Selling today would earn p − low. Keep the maximum.","After one pass, best holds the answer."],
+["Takes a sorted array that was rotated at some pivot.","lo and hi bound the part that could still hold the minimum.","Keep going while more than one candidate is left.","Look at the middle element.","If mid is bigger than hi, the sorted order breaks somewhere right of mid.","So the minimum is right of mid: discard mid and everything left of it.","Otherwise the right half is sorted…","…so the minimum is mid or to its left. Keep mid (it might be the answer), discard the right.","lo == hi: one candidate left, and that’s the minimum."]];
+const CX=[
+{t:"O(n)",s:"O(n)",w:"The loop runs once per element, and each dictionary lookup and insert is O(1) on average, so the total is n × O(1) = O(n). The trade: seen can hold up to n numbers, so memory is O(n). Brute force checks every pair, O(n²) time but O(1) space. We spend memory to save time."},
+{t:"O(n)",s:"O(n)",w:"Each number costs one set lookup and one insert, both O(1) on average, so one pass is O(n). With no duplicates the set stores all n values: O(n) space. Sorting first would need no extra space but costs O(n log n) time."},
+{t:"O(n)",s:"O(n)",w:"Each character is pushed once and popped at most once, both O(1), so the total work is O(n). A string of only openers, like ((((, pushes everything, so the stack can reach size n."},
+{t:"O(n)",s:"O(1)",w:"One loop touches each price once with constant work per price, so O(n). Only two variables (low, best) are stored however long the list is, so space is O(1). Trying every buy/sell pair would be O(n²)."},
+{t:"O(log n)",s:"O(1)",w:"Each iteration throws away half of the remaining range: n → n/2 → n/4 → … → 1. That takes about log₂ n steps, so a million items need only ~20 iterations. Only lo, hi and mid are stored: O(1) space. (A plain min() scan is O(n).)"}];
+LV.push({n:"Sliding Window Marsh",p:"Sliding Window",t:"Best Time to Buy and Sell Stock",arr:[7,1,5,3,6,4],viz:"stk",
+ intro:"Goal: buy once, sell later, maximize profit. Slide through the days, remembering the cheapest buy day so far.",
+ f:[{h:[0],s:"low = 7, best = 0",n:"Day 0, price 7. It’s the cheapest we’ve seen."},
+  {h:[1],s:"low = 1, best = 0",n:"Price 1 beats the old low, so this is the new buy day."},
+  {h:[2],s:"low = 1, best = 4",n:"Price 5: selling today earns 5 − 1 = 4. New best.",k:"f"},
+  {h:[4],s:"low = 1, best = 5",n:"Price 6 earns 6 − 1 = 5. New best. Days 3 and 5 earned less.",k:"f"}],
+ q:{q:"prices = [3,2,6,1,4]. What does the function return?",o:["3","4","5","2"],a:1},
+ ord:["Track the lowest price seen so far","For each price, update the lowest","Compute profit if you sold today: price − lowest","Keep the best profit and return it after one pass"],
+ code:{py:["def max_profit(prices):","    low, best = float('inf'), 0","    for p in prices:","        low = min(low, p)","        __","    return best"],
+ java:["public int maxProfit(int[] prices) {","    int low = Integer.MAX_VALUE, best = 0;","    for (int p : prices) {","        low = Math.min(low, p);","        __","    }","    return best;","}"],
+ o:{py:["best = max(best, p - low)","best = max(best, low - p)","best = p - low","best = min(best, p - low)"],java:["best = Math.max(best, p - low);","best = Math.max(best, low - p);","best = p - low;","best = Math.min(best, p - low);"]}}});
+LV.push({n:"Binary Search Abyss",p:"Binary Search",t:"Find Minimum in Rotated Sorted Array",arr:[4,5,6,7,0,1,2],viz:"bin",
+ intro:"Goal: find the smallest value in a sorted array that was rotated. Don’t scan it. Compare mid with hi and discard half each time.",
+ f:[{h:[3],s:"lo = 0, hi = 6, mid = 3",n:"7 > 2: mid is bigger than hi, so the drop is to the right. lo = mid + 1."},
+  {h:[5],s:"lo = 4, hi = 6, mid = 5",n:"1 ≤ 2: the right side is sorted, so the min is mid or left. hi = mid."},
+  {h:[4],s:"lo = 4, hi = 5, mid = 4",n:"0 ≤ 1: same again. hi = mid."},
+  {h:[4],s:"lo = 4, hi = 4",n:"lo meets hi at index 4. The minimum is 0.",k:"f"}],
+ q:{q:"nums = [3,4,5,1,2]. After the first loop iteration, what is lo?",o:["0","2","3","4"],a:2},
+ ord:["Set lo and hi to the two ends","Compute mid","If nums[mid] > nums[hi], the minimum is to the right: lo = mid + 1","Otherwise the minimum is at mid or left: hi = mid","When lo meets hi, return nums[lo]"],
+ code:{py:["def find_min(nums):","    lo, hi = 0, len(nums) - 1","    while lo < hi:","        mid = (lo + hi) // 2","        if nums[mid] > nums[hi]:","            lo = mid + 1","        else:","            __","    return nums[lo]"],
+ java:["public int findMin(int[] nums) {","    int lo = 0, hi = nums.length - 1;","    while (lo < hi) {","        int mid = (lo + hi) / 2;","        if (nums[mid] > nums[hi]) lo = mid + 1;","        else __","    }","    return nums[lo];","}"],
+ o:{py:["hi = mid","hi = mid - 1","lo = mid","hi = mid + 1"],java:["hi = mid;","hi = mid - 1;","lo = mid;","hi = mid + 1;"]}}});
+BOSS.push({m:["..oo....oo..",".oaao..oaao.",".oaaoooaaao.","..oaaaaaao..",".oawoaaowao.",".oaaabbaaao.","..oaaaaaaao.",".oaaaaaaaao.","oaaaaaaaaaao","oaaoaaaaoaao",".ooo....ooo.","............"],c:{a:"#a0522d",b:"#efe9d8"}},
+{m:["o....oo....o","oo..oaao..oo","oaooaaaaooao","oaaawaawaaao","oaaaaaaaaaao",".oaaaaaaaao.","..oaaaaaao..","...oawwao...","....oooo....","............","............","............"],c:{a:"#4b3f72"}});
+LN.push([[3,4],[3,4],[3,4],[4,5]],[[4,5],[4,6,7],[4,6,7],[8]]);
+ST.push({py:"def max_profit(prices):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public int maxProfit(int[] prices) {\n        return 0;\n    }\n}\n"},
+{py:"def find_min(nums):\n    pass\n",java:"import java.util.*;\n\nclass Solution {\n    public int findMin(int[] nums) {\n        return 0;\n    }\n}\n"});
+const codeView=l=>{const ls=LN[S.lv][S.fi]||[];return `<pre>${l.code.py.map((x,j)=>{const t=x.trim()==="__"?x.replace("__",l.code.o.py[0]):x;return `<span class="cl${ls.includes(j)?" ln":""}" tabindex="0" onmouseover="showTip(${j})" onfocus="showTip(${j})">${esc(t)}</span>`}).join("\n")}</pre><div class="state" id="tip"><b>Hover a line:</b> ${esc(EX[S.lv][ls[0]]||"")}</div>`};
+function showTip(j){document.getElementById("tip").innerHTML="<b>Line "+(j+1)+":</b> "+esc(EX[S.lv][j]||"")}
+const cxUI=()=>{const c=CX[S.lv];return `<div class="box"><h2>Why ${c.t} time?</h2><p>Time <b>${c.t}</b> · Space <b>${c.s}</b></p><p>${esc(c.w)}</p></div>`};
+const vizUI=l=>{if(l.viz==="stk"){const a=l.arr,[b,s]=S.bv||[1,4];
+ return `<div class="box"><b class="px" style="font-size:11px">Try it: pick a buy day and a sell day</b><div class="bars">${a.map((v,i)=>`<div class="bar1" id="b${i}" style="height:${v*14}px">${v}</div>`).join("")}</div>
+ <label>Buy day <input type="range" min="0" max="${a.length-1}" value="${b}" id="rb" oninput="stk()"></label> <label>Sell day <input type="range" min="0" max="${a.length-1}" value="${s}" id="rs" oninput="stk()"></label>
+ <div class="state" id="pf" style="margin:10px 0"></div><button onclick="stkBest()">Show the best trade</button></div>`}
+ if(l.viz==="bin"){if(!S.bs)bsInit();const{lo,hi,m}=S.bs,a=l.arr,mid=(lo+hi)>>1,dn=lo===hi;
+ return `<div class="box"><b class="px" style="font-size:11px">Try it: narrow down the minimum</b><div class="cells">${a.map((v,i)=>`<div class="cell ${i<lo||i>hi?"x2":dn?"f":i===mid?"h":""}">${v}<small>${i===lo?"lo ":""}${i===hi?"hi ":""}${i===mid&&!dn?"mid":""}</small></div>`).join("")}</div><p>${esc(m)}</p>
+ <div class="row">${dn?`<button onclick="bsInit();draw()">Reset</button>`:`<button onclick="bsGo(0)">Min is left (hi = mid)</button><button onclick="bsGo(1)">Min is right (lo = mid + 1)</button>`}</div></div>`}
+ return ""};
+function stk(){const a=LV[S.lv].arr,b=+document.getElementById("rb").value,s=+document.getElementById("rs").value,p=a[s]-a[b];S.bv=[b,s];
+ a.forEach((_,i)=>{document.getElementById("b"+i).className="bar1"+(i===b?" bb":"")+(i===s?" bs":"")});
+ document.getElementById("pf").innerHTML=s<b?`<span style="color:var(--bad)">Sell day is before buy day. No time travel.</span>`:`Buy at ${a[b]}, sell at ${a[s]}: profit <b style="color:${p>0?"var(--ok)":"var(--bad)"}">${p}</b>`}
+function stkBest(){const a=LV[S.lv].arr;let B=[0,0],m=0;a.forEach((x,i)=>a.forEach((y,j)=>{if(j>i&&y-x>m){m=y-x;B=[i,j]}}));document.getElementById("rb").value=B[0];document.getElementById("rs").value=B[1];stk()}
+function bsInit(){S.bs={lo:0,hi:LV[S.lv].arr.length-1,m:"Throw away half. Hint: compare nums[mid] with nums[hi]."}}
+function bsGo(r){const{lo,hi}=S.bs,a=LV[S.lv].arr,mid=(lo+hi)>>1,right=a[mid]>a[hi];
+ if(r===(right?1:0)){S.bs=r?{lo:mid+1,hi}:{lo,hi:mid};S.bs.m=right?`Yes: ${a[mid]} > ${a[hi]}, so the drop is on the right. Half the array is gone.`:`Yes: ${a[mid]} ≤ ${a[hi]}, so the right side is sorted and the minimum is at mid or left.`;if(S.bs.lo===S.bs.hi)S.bs.m+=` Done: lo meets hi, the minimum is ${a[S.bs.lo]}.`}
+ else S.bs.m=right?`Not quite: ${a[mid]} > ${a[hi]} means the drop is to the right of mid.`:`Not quite: ${a[mid]} ≤ ${a[hi]} means the right half is sorted, so the min is at mid or left.`;
+ draw()}
+const LOCKED=["Two Pointers","Linked List","Trees","Heap","Backtracking","Graphs","1-D DP","Intervals"];
 const STG=["Scout","Predict","Arrange","Code","Boss fight"];
 let S={lv:null,st:0,fi:0,hr:3,sel:[],lang:"py",msg:"",tm:null,src:{},res:null,fx:""},P={xp:0,done:{}};
 try{P=JSON.parse(localStorage.getItem("b75"))||P}catch(e){}
 const save=()=>{try{localStorage.setItem("b75",JSON.stringify(P))}catch(e){}};
 const stop=()=>{clearInterval(S.tm);S.tm=null};
-function enter(i){stop();S={...S,lv:i,st:0,fi:0,hr:3,sel:[],msg:"",res:null,fx:""};draw()}
+function enter(i){stop();S={...S,lv:i,st:0,fi:0,hr:3,sel:[],msg:"",res:null,fx:"",bs:null,bv:null};draw()}
 function home(){stop();S.lv=null;draw()}
 function hurt(m){S.fx="rage";S.hr--;S.msg=m;if(S.hr<=0){S.hr=3;S.msg="You fainted! Hearts restored, try this stage again."}draw()}
 function win(m){S.st++;S.sel=[];S.msg=m;S.res=null;S.fx="hit";if(S.st>=5){P.done[S.lv]=1;P.xp+=100;save()}draw()}
@@ -141,7 +205,7 @@ function draw(){
  else if(S.st===0){const f=l.f[S.fi];
   h+=`<div class="box"><p>${l.intro}</p><div class="cells">${l.arr.map((v,i)=>`<div class="cell ${f.h.includes(i)?(f.k||"h"):""}">${esc(""+v)}</div>`).join("")}</div>
   <div class="state">${esc(f.s)}</div>${codeView(l)}<div class="say"><div style="flex:none">${spr(HERO,HC,3)}</div><div>${esc(f.n)}</div></div>
-  <div class="row" style="margin-top:12px"><button onclick="go(-1)" ${S.fi?"":"disabled"}>◀ Back</button><button onclick="go(1)" ${S.fi<l.f.length-1?"":"disabled"}>Next ▶</button><button onclick="play()">${S.tm?"Stop":"Auto-play"}</button><button onclick="S.st=1;S.msg='';stop();draw()" ${S.fi===l.f.length-1?"":"disabled"}>Fight the boss ⚔</button></div></div>`}
+  <div class="row" style="margin-top:12px"><button onclick="go(-1)" ${S.fi?"":"disabled"}>◀ Back</button><button onclick="go(1)" ${S.fi<l.f.length-1?"":"disabled"}>Next ▶</button><button onclick="play()">${S.tm?"Stop":"Auto-play"}</button><button onclick="S.st=1;S.msg='';stop();draw()" ${S.fi===l.f.length-1?"":"disabled"}>Fight the boss ⚔</button></div></div>${vizUI(l)}${S.fi===l.f.length-1?cxUI():""}`}
  else if(S.st===1)h+=`<div class="box"><p>${esc(l.q.q)}</p><div class="opts">${l.q.o.map((o,i)=>`<button onclick="pick(${i})">${esc(o)}</button>`).join("")}</div></div>`;
  else if(S.st===2){const n=l.ord.length,ix=[...Array(n).keys()].sort((a,b)=>((a*3+1)%n)-((b*3+1)%n));
   h+=`<div class="box"><p>Click the steps in the order the algorithm runs them.</p><ol class="ord">${S.sel.map(i=>`<li>${esc(l.ord[i])}</li>`).join("")}</ol>
@@ -151,6 +215,6 @@ function draw(){
   <p>Final blow: fill in the missing line.</p><pre>${c.map(x=>x.trim()==="__"?x.replace("__",'<span class="bl">  ???  </span>'):esc(x)).join("\n")}</pre>
   <div class="opts">${idx.map(i=>`<button onclick="pick(${i})">${esc(o[i])}</button>`).join("")}</div></div>`}
  if(S.st===4&&!done)h+=bossUI(l);h+=`<p class="msg">${esc(S.msg)}</p>`;
- A.innerHTML=h}
+ A.innerHTML=h;if(S.st===0&&!done&&LV[S.lv].viz==="stk")stk()}
 draw();
 </script></body></html>

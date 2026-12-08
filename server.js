@@ -31,6 +31,17 @@ const HJ = [
   'int n=s.nextInt();int[] a=new int[n];for(int i=0;i<n;i++)a[i]=s.nextInt();System.out.println(new Solution().containsDuplicate(a));',
   'String q=s.next();if(q.equals("-"))q="";System.out.println(new Solution().isValid(q));'
 ];
+const rot = (n, k) => { const a = seq(n); return a.slice(k).concat(a.slice(0, k)); };
+const val = (a, e) => ({ in: `${a.length} ${a.join(' ')}`, ok: o => o.trim() === String(e) });
+TESTS.push(
+  [['example', val([7, 1, 5, 3, 6, 4], 5)], ['falling prices', val([7, 6, 4, 3, 1], 0)], ['one day', val([1], 0)],
+   ['dip then rise', val([2, 4, 1], 2)], ['big input (speed)', val(seq(200000), 199999)]],
+  [['rotated', val([4, 5, 6, 7, 0, 1, 2], 0)], ['small', val([3, 4, 5, 1, 2], 1)], ['not rotated', val([11, 13, 15, 17], 11)],
+   ['two items', val([2, 1], 1)], ['one item', val([1], 1)], ['big input', val(rot(100000, 37000), 1)]]);
+const rd = 'from user import *\nimport sys\np=sys.stdin.read().split()\na=list(map(int,p[1:1+int(p[0])]))\n';
+HP.push(rd + 'print(max_profit(a))', rd + 'print(find_min(a))');
+const ja = 'int n=s.nextInt();int[] a=new int[n];for(int i=0;i<n;i++)a[i]=s.nextInt();';
+HJ.push(ja + 'System.out.println(new Solution().maxProfit(a));', ja + 'System.out.println(new Solution().findMin(a));');
 const mainJ = b => `import java.util.*;public class Main{public static void main(String[] x){Scanner s=new Scanner(System.in);${b}}}`;
 
 const run = (cmd, args, cwd, input, ms) => new Promise(res => {
